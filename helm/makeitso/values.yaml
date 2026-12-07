@@ -30,6 +30,8 @@ service:
 db:
   postgresCluster:
     storageSize: 3Gi
+    pgbackrest:
+      retentionFullValue: "7"
     postgres:
       replicaCount: 2
     pgbouncer:
