@@ -10,6 +10,21 @@ from makeitso.models.stack import Stack
 # A blueprint groups related routes; create_app() registers it on the app.
 bp = Blueprint("main", __name__)
 
+# Pipeline order for the stack list; names on the same line share a rank
+ENVIRONMENT_ORDER = [
+    ["local"],
+    ["dev", "development"],
+    ["test", "testing", "qa", "uat"],
+    ["staging"],
+    ["prod", "production"],
+]
+
+
+def _environment_rank() -> sa.Case:
+    """Sorts known environments in pipeline order, any other name after them"""
+    ranks = {name: rank for rank, names in enumerate(ENVIRONMENT_ORDER) for name in names}
+    return sa.case(ranks, value=sa.func.lower(Stack.environment), else_=len(ENVIRONMENT_ORDER))
+
 
 @bp.get("/healthz")
 def healthz():
@@ -37,7 +52,9 @@ def index():
             )
         )
     stacks = db.session.scalars(
-        select.order_by(Stack.organization, Stack.repository, Stack.environment)
+        select.order_by(
+            Stack.organization, Stack.repository, _environment_rank(), Stack.environment
+        )
     ).all()
     # One group per repo, in the order above
     groups = [
