@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from rq import Queue
-from rq.job import Job
+from rq.job import Job, JobStatus
 from rq.registry import (
     CanceledJobRegistry,
     DeferredJobRegistry,
@@ -62,7 +62,13 @@ def _get_all_jobs(queue: Queue):
 def _execution_time(job: Job) -> str | None:
     if job.started_at is None:
         return None
-    end = job.ended_at or datetime.now(UTC)
+    end = job.ended_at
+    if end is None:
+        # A job that lost its worker has no end time; its last heartbeat is the closest we have
+        running = job.get_status() == JobStatus.STARTED
+        end = datetime.now(UTC) if running else job.last_heartbeat
+    if end is None:
+        return None
     minutes, seconds = divmod(int((end - job.started_at).total_seconds()), 60)
     return f"{minutes}m {seconds:02d}s"
 
