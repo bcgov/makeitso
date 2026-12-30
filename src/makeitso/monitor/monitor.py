@@ -12,8 +12,9 @@ from rq.registry import (
     StartedJobRegistry,
 )
 
-from makeitso.extensions import job_queue
+from makeitso.extensions import db, job_queue
 from makeitso.local_time import local_time
+from makeitso.models.stack import Stack
 
 # Most jobs to show per queue and per registry, so old failed jobs don't pile up on the page
 MAX_JOBS = 50
@@ -32,6 +33,8 @@ class JobData:
     status: str
     started_at: str | None
     execution_time: str | None
+    # None for deploys and deleted stacks
+    stack: Stack | None
 
 
 def _get_all_jobs(queue: Queue):
@@ -64,8 +67,15 @@ def _execution_time(job: Job) -> str | None:
     return f"{minutes}m {seconds:02d}s"
 
 
+def _stacks_by_id(jobs: list[Job]) -> dict[int, Stack]:
+    stack_ids = {job.args[0] for job in jobs}
+    stacks = db.session.scalars(Stack.active().where(Stack.id.in_(stack_ids)))
+    return {stack.id: stack for stack in stacks}
+
+
 def get_queue_data(queue: Queue):
     jobs = _get_all_jobs(queue)
+    stacks = _stacks_by_id(jobs) if queue.name == "syncs" and jobs else {}
 
     return QueueData(
         name=queue.name,
@@ -76,6 +86,7 @@ def get_queue_data(queue: Queue):
                 status=job.get_status().value,
                 started_at=(local_time(job.started_at) if job.started_at else None),
                 execution_time=_execution_time(job),
+                stack=stacks.get(job.args[0]),
             )
             for job in jobs
         ],
