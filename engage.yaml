@@ -4,4 +4,4 @@ deploy:
 
 review:
   checklist:
-    - Is today Friday?
+    - Today is not Friday

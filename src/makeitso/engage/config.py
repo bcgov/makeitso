@@ -8,7 +8,7 @@ Every key is optional; a missing file or key uses the defaults below. Example:
 
     review:
       checklist:          # shown before deploying
-        - Is it Friday?
+        - Today is not Friday
 
     ci:
       allow_failures:     # check names that are shown but don't block a deploy
