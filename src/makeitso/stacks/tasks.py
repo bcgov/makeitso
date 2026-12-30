@@ -64,6 +64,7 @@ def sync_stack(stack_id: int) -> None:
     stack.synced_at = datetime.now(UTC)
     stack.sync_failures = 0
     db.session.commit()
+    _enqueue_deployment_check(stack_id)
 
 
 def enqueue_sync(stack_id: int, followup: bool = False) -> None:
@@ -92,7 +93,7 @@ def _enqueue(
         # A failed job keeps its id; remove it so the id is free again
         existing.delete()
     try:
-        sync_job = job_queue.syncs.enqueue(
+        job_queue.syncs.enqueue(
             sync_stack,
             stack_id,
             job_id=job_id,
@@ -104,17 +105,26 @@ def _enqueue(
             result_ttl=0,
             failure_ttl=24 * 60 * 60,
         )
-        job_queue.syncs.enqueue(
-            check_continuous_deployment,
-            stack_id,
-            job_id=f"{job_id}-cd",
-            depends_on=sync_job,
-            result_ttl=0,
-            failure_ttl=24 * 60 * 60,
-        )
     except DuplicateJobError:
         # Another request queued it first
         pass
+
+
+def _enqueue_deployment_check(stack_id: int) -> None:
+    """Queue the continuous deployment check. Called after a sync succeeds; as a job depending on
+    the sync it would wait forever when the sync fails"""
+    job_id = f"{_job_id(stack_id)}-cd"
+    # Replace an earlier check that failed or never ran
+    existing = job_queue.syncs.fetch_job(job_id)
+    if existing is not None:
+        existing.delete()
+    job_queue.syncs.enqueue(
+        check_continuous_deployment,
+        stack_id,
+        job_id=job_id,
+        result_ttl=0,
+        failure_ttl=24 * 60 * 60,
+    )
 
 
 def enqueue_stale_syncs() -> int:
