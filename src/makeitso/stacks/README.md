@@ -43,6 +43,8 @@ Keeps stacks up to date when nobody presses Sync, without hitting GitHub more th
 - Each stack also counts its failed syncs in a row. After 5, background syncs skip it (a repo
   that was renamed or lost access), and the stack page says so. Pressing Sync still works,
   and one successful sync resets the count.
+- A rejected server token (401) isn't counted, since it fails every stack at once. Syncs resume
+  by themselves once the token is replaced.
 
 ## Settings
 

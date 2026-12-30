@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 
 import sqlalchemy as sa
 from flask import current_app
-from github import GithubException
+from github import BadCredentialsException, GithubException
 from rq import get_current_job
 from rq.exceptions import DuplicateJobError
 from rq.job import Dependency, JobStatus
@@ -48,10 +48,12 @@ def sync_stack(stack_id: int) -> None:
         sync_commits(stack, repo)
         save_allow_failures(stack, repo)
     except Exception as exc:
-        # Count it, so background syncs stop retrying a stack that keeps failing
         db.session.rollback()
-        stack.sync_failures += 1
-        db.session.commit()
+        # Count it, so background syncs stop retrying a stack that keeps failing. A bad server
+        # token isn't the stack's fault, so syncs resume by themselves once it's replaced
+        if not isinstance(exc, BadCredentialsException):
+            stack.sync_failures += 1
+            db.session.commit()
         if isinstance(exc, (GithubException, GitHubError)):
             # Save a readable message for the page, then fail the job as usual
             job = get_current_job()
