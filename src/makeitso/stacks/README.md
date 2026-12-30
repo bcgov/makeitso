@@ -28,7 +28,9 @@ never wait on GitHub.
    - reads the engage file at the branch head and saves its `ci.allow_failures` on the stack,
      so the check icons can skip those checks without calling GitHub. An invalid file counts
      every check.
-4. The commit list refreshes itself while the sync runs. If the sync fails, its error is shown
+4. After a successful sync, a separate job checks whether to start a continuous deploy. A failed
+   sync doesn't queue one.
+5. The commit list refreshes itself while the sync runs. If the sync fails, its error is shown
    on the stack page until the next sync, or for a day at most. The error is kept on the job in
    Redis, not in the database.
 
