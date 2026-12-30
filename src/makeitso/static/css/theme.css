@@ -193,3 +193,8 @@ body:has(#commits.syncing) #sync-form button {
 #commits section li:last-child {
   border-bottom: 0 !important;
 }
+
+/* Hide the search clear button while the box is empty */
+.search-input:placeholder-shown ~ .search-clear {
+  display: none;
+}

@@ -15,27 +15,50 @@
             </a>
         </div>
 
+        {% set index_url = url_for('main.index') %}
+        <div id="stacks">
+        {% if stacks or query %}
+            <form method="get" action="{{ index_url }}" class="position-relative mb-3" role="search">
+                <input type="text" name="q" value="{{ query }}" class="form-control pe-5 search-input"
+                       placeholder="Search by org, repo, branch or environment" aria-label="Search stacks"
+                       autocomplete="off"
+                       hx-get="{{ index_url }}" hx-trigger="input changed delay:300ms"
+                       hx-target="#stack-list" hx-select="#stack-list" hx-swap="outerHTML" hx-push-url="true">
+                {# Reloads the search box too, so it comes back empty #}
+                <a href="{{ index_url }}" class="search-clear btn btn-link position-absolute top-50 end-0 translate-middle-y text-secondary"
+                   title="Clear search" aria-label="Clear search"
+                   hx-get="{{ index_url }}" hx-target="#stacks" hx-select="#stacks" hx-swap="outerHTML" hx-push-url="true">
+                    {{ render_icon("x-lg") }}
+                </a>
+            </form>
+        {% endif %}
+
+        <div id="stack-list">
         {% if stacks %}
             <table class="table table-hover align-middle">
                 <thead>
                 <tr>
-                    <th>Stack</th>
+                    <th>Environment</th>
                     <th>Branch</th>
                     <th>Live</th>
                     <th>Last deploy</th>
                     <th><span class="visually-hidden">Actions</span></th>
                 </tr>
                 </thead>
+                {% for repo, repo_stacks in groups %}
                 <tbody>
-                {% for stack in stacks %}
+                <tr class="table-light">
+                    <th colspan="5" class="fw-semibold">{{ render_icon("github") }} {{ repo }}</th>
+                </tr>
+                {% for stack in repo_stacks %}
                     {% set stack_url = url_for('stacks.detail', stack_id=stack.id) %}
                     {% set state = states[stack.id] %}
                     <tr>
-                        <td>
-                            <a href="{{ stack_url }}" class="fw-semibold">{{ stack.organization }}/{{ stack.repository }}</a>
-                            <span class="badge rounded-pill text-bg-warning ms-1">{{ stack.environment }}</span>
+                        <td class="position-relative">
+                            <a href="{{ stack_url }}" class="badge rounded-pill text-bg-warning text-decoration-none fs-6 px-3 py-2 stretched-link"
+                               aria-label="{{ repo }} {{ stack.environment }}">{{ stack.environment }}</a>
                             {% if stack.locked %}
-                                <span class="ms-1" title="Locked: {{ stack.lock_reason }}">{{ render_icon("lock-fill", color="secondary") }}</span>
+                                <span class="ms-1 position-relative z-2" title="Locked: {{ stack.lock_reason }}">{{ render_icon("lock-fill", color="secondary") }}</span>
                             {% endif %}
                         </td>
                         <td><code>{{ stack.branch }}</code></td>
@@ -75,12 +98,15 @@
                     </tr>
                 {% endfor %}
                 </tbody>
+                {% endfor %}
             </table>
 
             {# Outside the table so the dialogs don't inherit its cell styles #}
             {% for stack in stacks %}
                 {{ delete_modal(stack) }}
             {% endfor %}
+        {% elif query %}
+            <p class="text-muted">No stacks match "{{ query }}".</p>
         {% else %}
             <div class="text-center border rounded py-5 bg-body-tertiary">
                 <div class="mb-3">{{ logo(64) }}</div>
@@ -89,6 +115,8 @@
                 <a class="btn btn-primary" href="{{ url_for('stacks.new_stack') }}">Create the first stack</a>
             </div>
         {% endif %}
+        </div>
+        </div>
 
     {% else %}
         <section class="text-center py-5">
