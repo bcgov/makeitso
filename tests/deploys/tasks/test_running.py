@@ -37,6 +37,17 @@ class TestStream:
         assert status is DeployStatus.SUCCEEDED
         assert deploy.output == "one\ntwo\nthree\n"
 
+    def test_saves_last_lines_when_quiet(self):
+        deploy = start_running_deploy()
+        log = _Log(deploy)
+
+        # No log.save() here: the output must be saved while the script is quiet
+        _stream(
+            ["bash", "-c", "echo upgrading; sleep 2"], {"PATH": os.environ["PATH"]}, log, 30, ""
+        )
+
+        assert deploy.output == "upgrading\n"
+
     def test_failure(self):
         assert self._run_bash(start_running_deploy(), "exit 1") is DeployStatus.FAILED
 
