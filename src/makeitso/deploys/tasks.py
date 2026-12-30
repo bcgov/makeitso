@@ -6,7 +6,8 @@ import threading
 import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Literal
+from queue import Empty, SimpleQueue
+from typing import IO, Literal
 
 from flask import current_app
 from rq import Queue
@@ -135,16 +136,19 @@ class _Log:
     def __init__(self, deploy: Deploy) -> None:
         self.deploy = deploy
         self.parts: list[str] = []
+        self.unsaved = False
         self.last_save = time.monotonic()
 
     def write(self, text: str) -> None:
         self.parts.append(text)
+        self.unsaved = True
         if time.monotonic() - self.last_save >= SAVE_EVERY:
             self.save()
 
     def save(self) -> None:
         self.deploy.output = "".join(self.parts)
         db.session.commit()
+        self.unsaved = False
         self.last_save = time.monotonic()
 
 
@@ -214,6 +218,8 @@ def _stream(
         stderr=subprocess.STDOUT,
         # Lines as text instead of bytes
         text=True,
+        # Show bytes that aren't valid text as � instead of crashing
+        errors="replace",
         # Its own process group, so stopping it also stops what it started (helm, oc, ...)
         start_new_session=True,
     ) as proc:
@@ -221,14 +227,40 @@ def _stream(
 
         # Starts the timeout clock in the background
         stopped = _watch(proc, timeout, job_id)
-        # Each line arrives as soon as the command prints it; the loop ends when the command exits
-        for line in proc.stdout:
+        lines = _read_lines(proc.stdout)
+        # Each line arrives as soon as the command prints it; None means there is no more
+        while True:
+            try:
+                line = lines.get(timeout=SAVE_EVERY)
+            except Empty:
+                # The command went quiet, so save its last lines instead of waiting for the next
+                if log.unsaved:
+                    log.save()
+                continue
+            if line is None:
+                break
             log.write(line)
     # The watcher stopped it: that result wins over the exit code
     if "status" in stopped:
         return stopped["status"]
     # Exit code 0 means success, anything else is a failure
     return DeployStatus.SUCCEEDED if proc.returncode == 0 else DeployStatus.FAILED
+
+
+def _read_lines(output: IO[str]) -> SimpleQueue[str | None]:
+    """Reads the output in a thread, so the caller can do other work while it's quiet. The thread
+    never touches the DB. Ends with None"""
+    lines: SimpleQueue[str | None] = SimpleQueue()
+
+    def read() -> None:
+        try:
+            for line in output:
+                lines.put(line)
+        finally:
+            lines.put(None)
+
+    threading.Thread(target=read, daemon=True).start()
+    return lines
 
 
 def _watch(proc: subprocess.Popen, timeout: int, job_id: str) -> dict[str, DeployStatus]:
