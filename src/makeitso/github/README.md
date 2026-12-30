@@ -32,10 +32,21 @@ per PR.
 - **Titles.** For "Merge pull request #N from ..." we show the PR title (the next line) and
   keep N. Squash-merge `(#N)` suffixes are left alone.
 
+## Server token
+
+Background jobs use a personal access token, which has to be rotated by hand before it expires.
+Once it expires, syncs fail with `401: Bad credentials`.
+
+To rotate it:
+
+1. Create a new token with read access to the repos, and get it approved for the bcgov org.
+2. In OpenShift, put it in the `ghToken` key of the `makeitso-github-app-secret` secret.
+3. Restart the web app, the sync worker and the deploy worker; they only read the token when they
+   start.
+4. Press Sync on a stack to check that it works.
+
 ## Known gaps
 
 - No fallback to the next page when the first-parent walk leaves the first 100 commits.
-- Background jobs use a personal access token; a GitHub App installation token should replace
-  it.
 - Syncing is manual (Sync button) or on stack creation. Webhooks (`push`, `check_run`) would
   let us refresh only what changed.

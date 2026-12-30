@@ -14,8 +14,8 @@ deploy:
 
 review:
   checklist:
-    - Is it Friday?
-    - Did you tell the team?
+    - Today is not Friday
+    - The team knows about this deploy
 
 ci:
   allow_failures:
