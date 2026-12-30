@@ -18,7 +18,9 @@
     {% if job.started_at %}
     <span class="small text-muted d-inline-flex align-items-center gap-3 text-nowrap">
         <span title="Started">{{ render_icon("clock") }} Started at: {{ job.started_at }}</span>
+        {% if job.execution_time %}
         <span title="Elapsed">{{ render_icon("stopwatch") }} Running time: {{ job.execution_time }}</span>
+        {% endif %}
     </span>
     {% endif %}
 </li>
